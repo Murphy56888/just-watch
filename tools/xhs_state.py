@@ -154,10 +154,15 @@ def apply(path):
             if not nt or (now() - nt).days > 7: continue
             c = S['learn'].setdefault(nid, {'nid': nid})
             c.update({'tok': f['tok'], 'title': f.get('title', ''), 'heat': heat, 'author': f.get('author', '')})
-        # 只把当前热度前 12 名里还没取过详情的放进待处理
-        top = sorted(S['learn'].values(), key=lambda c: -lscore(c.get('heat', 0), c.get('title', '')))[:12]
+    # 只在“还没处理过、4 天内发的”候选里挑热度前 6 名放进待处理
+    # （以前是全部候选的前 12 名，名额被已收录/已淘汰的老帖占满，新帖永远轮不上）
+    fresh = [c for c in S['learn'].values() if c['nid'] not in known and c.get('tok')
+             and note_time(c['nid']) and (now() - note_time(c['nid'])).days <= 4]
+    room = 6 - sum(1 for q in S['pending'].values() if q.get('kind') == 'learn')
+    if fresh and room > 0:
+        top = sorted(fresh, key=lambda c: -lscore(c.get('heat', 0), c.get('title', '')))[:room]
         for c in top:
-            if c['nid'] not in known:
+            if True:
                 S['pending'][c['nid']] = {'nid': c['nid'], 'tok': c['tok'], 'title': c['title'], 'type': 'learn', 'name': c['author'],
                                           'kind': 'learn', 'xsrc': 'pc_search'}
                 known.add(c['nid'])
