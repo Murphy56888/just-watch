@@ -11,8 +11,8 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SP = os.path.join(ROOT, 'state', 'xhs.enc')
 TZ = datetime.timezone(datetime.timedelta(hours=8))
-MAX_REQ = 6          # 每次运行最多的小红书请求数（主页 + 详情 + 搜索）
-PROFILES_PER_RUN = 2
+MAX_REQ = 10          # 每次运行最多的小红书请求数（主页 + 详情 + 搜索）
+PROFILES_PER_RUN = 4
 LEARN_KW = ['用Claude做了一个', 'Claude Code 做的', 'Claude 使用感受', 'ChatGPT 真实体验', '用ChatGPT做了', 'Muse 体验', 'AI 做了一个App', 'Claude 工作流']
 LISTY = re.compile(r'\d+\s*(个|条|种|招|大|款)|技巧|提示词|指令|干货|必看|保姆级|教程|模板|合集|清单|收藏')
 def lscore(heat, title):  # 清单/技巧类标题降到 30%，让真实体验和"我做了什么"排前面
