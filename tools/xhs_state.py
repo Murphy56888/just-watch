@@ -289,6 +289,17 @@ def build(S):
     save(S)
 
 
+    # 给 app 后台通知用的明文集数表（只有剧名和集数）：key \t 最新集数 \t 剧名
+    try:
+        M = max_eps(S)
+        lines = []
+        for k, ep in sorted(M.items()):
+            se = k[3:].split('|', 1)[1]
+            lines.append(f"{k}\t{int(ep) if float(ep).is_integer() else ep}\t{se}")
+        open(os.path.join(ROOT, 'feed', 'eps.txt'), 'w', encoding='utf-8').write('\n'.join(lines) + '\n')
+    except Exception as e:
+        print('eps.txt 失败', e)
+
 def write(name, gen, chips, items):
     if not items:
         print('skip', name, '(empty)'); return
@@ -348,6 +359,7 @@ def ding(text):
 
 def notify(S):
     """追的剧集数变大了就发钉钉；刚追的剧只记下当前集数，不发。没发出去的下次再发。"""
+    if os.environ.get('DING_ENABLE') != '1': return   # Murphy 2026-12-09：先不用钉钉提醒，改由 app 后台发系统通知
     M = max_eps(S); N = S.setdefault('notified', {}); lines = []; upd = {}
     for k in S.get('follow', []):
         cur = M.get(k)
