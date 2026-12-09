@@ -197,7 +197,7 @@ def apply(path):
         for b in S['bloggers']:
             if b['uid'] == p.get('uid'): b['last_new'] = t
     S['rejected'] = S['rejected'][-3000:]
-    save(S); build(S)
+    notify(S); save(S); build(S)
 
 
 def dislike(path):
@@ -214,8 +214,7 @@ def ext(path):
     for it in json.load(open(path, encoding='utf-8')):
         it = dict(it); it['yt'] = 1; it['c'] = 'video'
         S['items'][it['id']] = it
-    for rid in []: pass
-    save(S); build(S)
+    notify(S); save(S); build(S)
 
 
 def num(s):
@@ -302,6 +301,72 @@ def write(name, gen, chips, items):
     shutil.copy(os.path.join(ROOT, 'feed', f'{name}.enc'), os.path.join(ROOT, 'feed', 'hist', f'{name}-{today()}.enc'))
 
 
+# ---------------- 追剧：名单同步 + 钉钉更新提醒 ----------------
+# 钉钉机器人的地址和加签密钥不放仓库（仓库是公开的），由定时任务通过环境变量 DING_WEBHOOK / DING_SECRET 传入。
+
+
+def follow(path):
+    # path: ntfy 轮询结果（每行一条 JSON），取 t 最新的一条消息里的完整名单
+    best = None
+    for line in open(path, encoding='utf-8').read().splitlines():
+        line = line.strip()
+        if not line: continue
+        try:
+            m = json.loads(line)
+            body = json.loads(m['message']) if 'message' in m else m
+            if 'f' in body and (best is None or body.get('t', 0) > best.get('t', 0)): best = body
+        except Exception:
+            continue
+    S = load()
+    if best and best.get('t', 0) > S.get('follow_ts', 0):
+        S['follow'] = [k for k in best['f'] if isinstance(k, str) and k.startswith('se:')]
+        S['follow_ts'] = best['t']
+        print('追剧名单已更新：', S['follow'])
+    else:
+        print('追剧名单无变化：', S.get('follow', []))
+    notify(S); save(S)
+
+
+def max_eps(S):
+    DIS = set(S.get('disliked', [])); M = {}
+    for it in S['items'].values():
+        if it.get('se') and isinstance(it.get('ep'), (int, float)) and dkey(it) not in DIS:
+            k = dkey(it); M[k] = max(M.get(k, 0), it['ep'])
+    return M
+
+
+def ding(text):
+    import hmac, hashlib, urllib.parse, urllib.request, time
+    hook, sec = os.environ.get('DING_WEBHOOK'), os.environ.get('DING_SECRET')
+    if not hook or not sec: return '未设置 DING_WEBHOOK / DING_SECRET，跳过'
+    ts = str(round(time.time() * 1000))
+    sign = urllib.parse.quote_plus(base64.b64encode(hmac.new(sec.encode(), f"{ts}\n{sec}".encode(), hashlib.sha256).digest()))
+    payload = {"msgtype": "markdown", "markdown": {"title": "追剧更新", "text": text}}
+    req = urllib.request.Request(f"{hook}&timestamp={ts}&sign={sign}", data=json.dumps(payload).encode(), headers={"Content-Type": "application/json"})
+    return urllib.request.urlopen(req, timeout=15).read().decode()
+
+
+def notify(S):
+    """追的剧集数变大了就发钉钉；刚追的剧只记下当前集数，不发。没发出去的下次再发。"""
+    M = max_eps(S); N = S.setdefault('notified', {}); lines = []; upd = {}
+    for k in S.get('follow', []):
+        cur = M.get(k)
+        if cur is None: continue
+        if k not in N:
+            N[k] = cur; continue
+        if cur > N[k]:
+            a, se = k[3:].split('|', 1)
+            ep = int(cur) if float(cur).is_integer() else cur
+            lines.append(f"- 《{se}》更新到第 {ep} 集（{a}）"); upd[k] = cur
+    if lines:
+        text = "#### 📺 追剧更新\n" + "\n".join(lines) + "\n\n打开「只看」→ AIGC 就能看"
+        try:
+            r = ding(text); print('钉钉：', r)
+            if '"errcode":0' in r.replace(' ', ''): N.update(upd)
+        except Exception as e:
+            print('钉钉发送失败：', e)
+
+
 def series():
     S = load(); out = {}
     for it in S['items'].values():
@@ -325,4 +390,4 @@ def show():
 
 if __name__ == '__main__':
     cmd = sys.argv[1]
-    {'plan': plan, 'show': show, 'series': series}.get(cmd, lambda: None)() if cmd in ('plan', 'show', 'series') else {'apply': apply, 'ext': ext, 'dislike': dislike}[cmd](sys.argv[2])
+    {'plan': plan, 'show': show, 'series': series}.get(cmd, lambda: None)() if cmd in ('plan', 'show', 'series') else {'apply': apply, 'ext': ext, 'dislike': dislike, 'follow': follow}[cmd](sys.argv[2])
