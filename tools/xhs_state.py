@@ -98,7 +98,7 @@ def plan():
         det.append({'nid': it['_nid'], 'tok': it['_tok'], 'src': it.get('_xsrc', 'pc_user'), 'why': 'refresh', 'title': it.get('t', '')})
     jobs['details'] = det
     W = "await new Promise(r=>setTimeout(r,5000+Math.random()*10000));"
-    P = "const P=h=>{const m=h.match(/window\\.__INITIAL_STATE__=(\\{.*?\\})<\\/script>/s);if(!m)return null;return JSON.parse(m[1].replace(/:undefined/g,':null').replace(/new Map\\(\\[.*?\\]\\)/g,'{}'))};"
+    P = "const P=h=>{const m=h.match(/window\\.__INITIAL_STATE__=(\\{.*?\\})<\\/script>/s);if(!m)return null;return JSON.parse(m[1].replace(/:undefined/g,':null').replace(/new Map\\(\\[.*?\\]\\)/g,'{}').replace(/new Set\\(\\[.*?\\]\\)/g,'[]'))};"
     for j in jobs['profiles']:
         j['code'] = ("await (async()=>{" + W + P + f"const s=P(await (await fetch('/user/profile/{j['uid']}')).text());"
                      "if(!s)return 'STOP: 拿不到页面数据';return JSON.stringify({uid:'" + j['uid'] + "',notes:(s.user.notes||[]).flat().map(x=>{const c=x.noteCard||x;"
