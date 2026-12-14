@@ -143,6 +143,8 @@ def apply(path):
             nt = note_time(nid)
             if has and nt and (now() - nt).days > 30:   # 已经收录过的博主，30 天前的旧笔记不再逐条打开
                 continue
+            if not has and nt and (now() - nt).days > 14:   # 新加的博主只收最近两周，免得一下子刷屏
+                continue
             S['pending'][nid] = {'nid': nid, 'tok': n['tok'], 'title': n.get('title', ''), 'type': n.get('type'), 'uid': b['uid'],
                                  'name': b['name'], 'kind': b['kind'], 'xsrc': 'pc_user'}
             known.add(nid)
@@ -277,7 +279,7 @@ def build(S):
         if it['c'] == 'comedy': com.setdefault(author(it), []).append(it)
     cout = []
     for a, L in com.items(): cout += sorted(L, key=lambda x: -x['_dt'])[:6]
-    write('comedy', gen, ['71脱口秀', '付航脱口秀', '三个火呛手', '林简七', '脱口秀小荟'], cout)
+    write('comedy', gen, ['71脱口秀', '71脱口秀（普通话）', '脱口秀现场', '付航脱口秀', '三个火呛手', '林简七', '脱口秀小荟'], cout)
     # ---- learn：最近 7 天，热度前 10 ----
     L = [it for it in items if it['c'] == 'learn' and (ts.timestamp() - it['_dt']) < 7.5 * 86400]
     L.sort(key=lambda x: -lscore(x.get('_heat') or num(x.get('l')) + num(x.get('k')), x.get('t', '')))
