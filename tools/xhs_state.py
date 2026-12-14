@@ -13,6 +13,7 @@ SP = os.path.join(ROOT, 'state', 'xhs.enc')
 TZ = datetime.timezone(datetime.timedelta(hours=8))
 MAX_REQ = 10          # 每次运行最多的小红书请求数（主页 + 详情 + 搜索）
 PROFILES_PER_RUN = 4
+COMEDY_KW = ['喜人奇妙夜3']   # Comedy 频道按关键词搜切片（没有固定的切片号），每天搜一次
 LEARN_KW = ['用Claude做了一个', 'Claude Code 做的', 'Claude 使用感受', 'ChatGPT 真实体验', '用ChatGPT做了', 'Muse 体验', 'AI 做了一个App', 'Claude 工作流']
 LISTY = re.compile(r'\d+\s*(个|条|种|招|大|款)|技巧|提示词|指令|干货|必看|保姆级|教程|模板|合集|清单|收藏')
 def lscore(heat, title):  # 清单/技巧类标题降到 30%，让真实体验和"我做了什么"排前面
@@ -78,7 +79,10 @@ def plan():
     budget -= len(jobs['profiles'])
     # 2) AI学习 关键词：每次 1 个，下午 3 点前做完
     done_today = sum(1 for k in LEARN_KW if S['learn_kw'].get(k) == t)
-    if hour < 22 and budget > 2 and done_today < 4:
+    ck = [k for k in COMEDY_KW if S['learn_kw'].get(k) != t]
+    if budget > 2 and ck:
+        jobs['learn_keyword'] = ck[0]; budget -= 1
+    elif hour < 22 and budget > 2 and done_today < 4:
         left = sorted([k for k in LEARN_KW if S['learn_kw'].get(k) != t], key=lambda k: S['learn_kw'].get(k, ''))
         if left:
             jobs['learn_keyword'] = left[0]; budget -= 1
@@ -117,7 +121,7 @@ def plan():
         jobs['learn_url'] = 'https://www.xiaohongshu.com/search_result?keyword=' + quote(jobs['learn_keyword'], safe='') + '&source=web_search_result_notes'
         jobs['learn_code'] = ("await new Promise(r=>setTimeout(r,4000));const f=window.__INITIAL_STATE__&&window.__INITIAL_STATE__.search.feeds;const a=f&&(f._rawValue||f._value||f)||[];"
                               "JSON.stringify({kw:" + json.dumps(jobs['learn_keyword'], ensure_ascii=False) + ",feeds:a.filter(x=>x.noteCard).map(x=>({id:x.id,tok:x.xsecToken,title:x.noteCard.displayTitle||'',"
-                              "liked:x.noteCard.interactInfo.likedCount,collected:x.noteCard.interactInfo.collectedCount,author:(x.noteCard.user||{}).nickname||''}))})")
+                              "type:x.noteCard.type,liked:x.noteCard.interactInfo.likedCount,collected:x.noteCard.interactInfo.collectedCount,author:(x.noteCard.user||{}).nickname||''}))})")
     jobs['login_code'] = ("await new Promise(r=>setTimeout(r,3000));const u=window.__INITIAL_STATE__&&window.__INITIAL_STATE__.user.userInfo;const v=u&&(u._rawValue||u._value||u);"
                           "[v&&v.nickname,document.body.innerText.slice(0,300).replace(/\\s+/g,' ')]")
     jobs['nothing'] = not (jobs['profiles'] or jobs['learn_keyword'] or jobs['details'])
@@ -150,6 +154,20 @@ def apply(path):
             known.add(nid)
     for lk in R.get('learn', []):
         S['learn_kw'][lk['kw']] = t
+        if lk['kw'] in COMEDY_KW:
+            # 只要 5 天内的视频、点赞+收藏≥200，每天最多新增 4 条，按热度挑
+            room = 4 - sum(1 for q in S['pending'].values() if q.get('xkw') == lk['kw'])
+            cands = []
+            for f in lk.get('feeds', []):
+                nid = f['id']; nt = note_time(nid)
+                if nid in known or (f.get('type') and f['type'] != 'video') or not nt or (now() - nt).days > 5: continue
+                heat = num(f.get('liked')) + num(f.get('collected'))
+                if heat >= 200: cands.append((heat, f))
+            for heat, f in sorted(cands, key=lambda x: -x[0])[:max(room, 0)]:
+                S['pending'][f['id']] = {'nid': f['id'], 'tok': f['tok'], 'title': f.get('title', ''), 'type': 'video', 'name': lk['kw'],
+                                         'kind': 'comedy', 'xsrc': 'pc_search', 'xkw': lk['kw'], 'author': f.get('author', '')}
+                known.add(f['id'])
+            continue
         for f in lk.get('feeds', []):
             nid = f['id']; heat = num(f.get('liked')) + num(f.get('collected'))
             nt = note_time(nid)
@@ -279,7 +297,7 @@ def build(S):
         if it['c'] == 'comedy': com.setdefault(author(it), []).append(it)
     cout = []
     for a, L in com.items(): cout += sorted(L, key=lambda x: -x['_dt'])[:6]
-    write('comedy', gen, ['71脱口秀', '71脱口秀（普通话）', '脱口秀现场', '付航脱口秀', '三个火呛手', '林简七', '脱口秀小荟'], cout)
+    write('comedy', gen, ['喜人奇妙夜3', '71脱口秀', '71脱口秀（普通话）', '脱口秀现场', '付航脱口秀', '三个火呛手', '林简七', '脱口秀小荟'], cout)
     # ---- learn：最近 7 天，热度前 10 ----
     L = [it for it in items if it['c'] == 'learn' and (ts.timestamp() - it['_dt']) < 7.5 * 86400]
     L.sort(key=lambda x: -lscore(x.get('_heat') or num(x.get('l')) + num(x.get('k')), x.get('t', '')))
