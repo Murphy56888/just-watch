@@ -95,8 +95,7 @@ def plan():
     for p in pend:
         if len(det) >= budget: break
         det.append({'nid': p['nid'], 'tok': p['tok'], 'src': p.get('xsrc', 'pc_user'), 'why': 'new', 'title': p.get('title', '')})
-    exp = sorted([it for it in S['items'].values() if it.get('_tok') and it.get('v') and v_exp(it['v']) < ts + 36 * 3600 and dkey(it) not in DIS],
-                 key=lambda it: v_exp(it['v']))
+    exp = []   # 2026-12-19 起 feed 里用长期有效的备用 CDN 地址（见 stable_v），不再逐条刷新签名链接，省下请求给新内容
     for it in exp:
         if len(det) >= budget: break
         det.append({'nid': it['_nid'], 'tok': it['_tok'], 'src': it.get('_xsrc', 'pc_user'), 'why': 'refresh', 'title': it.get('t', '')})
