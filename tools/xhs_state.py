@@ -320,10 +320,26 @@ def build(S):
     except Exception as e:
         print('eps.txt 失败', e)
 
+def stable_v(u):
+    """小红书视频的签名链接几天就过期；备用 CDN 的无签名地址长期有效（2026-12-19 实测）。"""
+    m = re.match(r'https?://sns-[\w-]+\.xhscdn\.com/(stream/[^?]+\.mp4)', u or '')
+    return f'https://sns-bak-v1.xhscdn.com/{m.group(1)}' if m else u
+
+
+def stable_img(u):
+    """sns-webpic 带时间戳签名的封面也会过期，换成 sns-img 的长期地址。"""
+    m = re.match(r'https?://sns-webpic[\w-]*\.xhscdn\.com/\d{12}/[0-9a-f]{32}/([^!?]+)', u or '')
+    return f'https://sns-img-qc.xhscdn.com/{m.group(1)}?imageView2/2/w/540/format/jpg' if m else u
+
+
 def write(name, gen, chips, items):
     if not items:
         print('skip', name, '(empty)'); return
-    doc = {'generated': gen, 'chips': chips, 'items': [clean(x) for x in items]}
+    items = [clean(x) for x in items]
+    for x in items:
+        if x.get('v'): x['v'] = stable_v(x['v'])
+        if x.get('img'): x['img'] = stable_img(x['img'])
+    doc = {'generated': gen, 'chips': chips, 'items': items}
     tmp = f'/tmp/{name}.json'
     json.dump(doc, open(tmp, 'w'), ensure_ascii=False)
     subprocess.run([sys.executable, os.path.join(ROOT, 'tools', 'seal.py'), tmp, os.path.join(ROOT, 'feed', f'{name}.enc')], check=True)
