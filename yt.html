@@ -15,9 +15,9 @@ f.allowFullscreen=true;
 f.referrerPolicy='strict-origin-when-cross-origin';
 if(dy){
   // 抖音官方外链播放器：画面固定 324×720，这里等比缩放到刚好放得下，居中
-  var fit=function(){var s=Math.min(innerWidth/324,innerHeight/720);
-    f.style.cssText='position:absolute;width:324px;height:720px;transform-origin:0 0;transform:scale('+s+');left:'+(innerWidth-324*s)/2+'px;top:'+(innerHeight-720*s)/2+'px'};
-  document.body.style.overflow='hidden';addEventListener('resize',fit);fit();
+  var fit=function(){var e=document.documentElement,W=e.clientWidth,H=e.clientHeight,s=Math.min(W/324,H/720);
+    f.style.cssText='position:absolute;width:324px;height:720px;transform-origin:0 0;transform:scale('+s+');left:'+(W-324*s)/2+'px;top:'+(H-720*s)/2+'px'};
+  document.body.style.overflow='hidden';addEventListener('resize',fit);fit();setTimeout(fit,300);setTimeout(fit,1500);
   f.src='https://open.douyin.com/player/video?vid='+dy+'&autoplay=1';
 }else f.src='https://www.youtube.com/embed/'+v+'?autoplay=1&playsinline=1&rel=0&modestbranding=1';
 document.body.appendChild(f);
