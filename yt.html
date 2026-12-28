@@ -6,12 +6,20 @@
 </head><body>
 <script>
 // 只看 app 内播放 YouTube 用的小页面：YouTube 内嵌播放器需要一个正常的网页来源，App 本地页面没有，所以中转一下。
-var v=(location.search.match(/[?&]v=([\w-]{6,20})/)||[])[1]||'';
+var q=location.search;
+var dy=(q.match(/[?&]v=dy(\d{15,22})/)||[])[1]||'';
+var v=(q.match(/[?&]v=([\w-]{6,20})/)||[])[1]||'';
 var f=document.createElement('iframe');
 f.allow='autoplay; encrypted-media; fullscreen; picture-in-picture';
 f.allowFullscreen=true;
 f.referrerPolicy='strict-origin-when-cross-origin';
-f.src='https://www.youtube.com/embed/'+v+'?autoplay=1&playsinline=1&rel=0&modestbranding=1';
+if(dy){
+  // 抖音官方外链播放器：画面固定 324×720，这里等比缩放到刚好放得下，居中
+  var fit=function(){var s=Math.min(innerWidth/324,innerHeight/720);
+    f.style.cssText='position:absolute;width:324px;height:720px;transform-origin:0 0;transform:scale('+s+');left:'+(innerWidth-324*s)/2+'px;top:'+(innerHeight-720*s)/2+'px'};
+  document.body.style.overflow='hidden';addEventListener('resize',fit);fit();
+  f.src='https://open.douyin.com/player/video?vid='+dy+'&autoplay=1';
+}else f.src='https://www.youtube.com/embed/'+v+'?autoplay=1&playsinline=1&rel=0&modestbranding=1';
 document.body.appendChild(f);
 </script>
 </body></html>
