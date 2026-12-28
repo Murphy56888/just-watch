@@ -14,11 +14,16 @@ f.allow='autoplay; encrypted-media; fullscreen; picture-in-picture';
 f.allowFullscreen=true;
 f.referrerPolicy='strict-origin-when-cross-origin';
 if(dy){
-  // 抖音官方外链播放器：画面固定 324×720，这里等比缩放到刚好放得下，居中
-  var fit=function(){var e=document.documentElement,W=e.clientWidth,H=e.clientHeight,s=Math.min(W/324,H/720);
-    f.style.cssText='position:absolute;width:324px;height:720px;transform-origin:0 0;transform:scale('+s+');left:'+(W-324*s)/2+'px;top:'+(H-720*s)/2+'px'};
-  document.body.style.overflow='hidden';addEventListener('resize',fit);fit();setTimeout(fit,300);setTimeout(fit,1500);
-  f.src='https://open.douyin.com/player/video?vid='+dy+'&autoplay=1';
+  // 抖音官方外链播放器，用它自带的 pc 横版布局：按大屏宽度渲染再等比缩小，全屏时左下角的名称就只剩很小一行
+  var btn=document.createElement('button');btn.textContent='⛶ 横屏全屏';
+  var isFs=function(){return !!(document.fullscreenElement||document.webkitFullscreenElement)};
+  var fit=function(){var e=document.documentElement,w=e.clientWidth,h=e.clientHeight,W=w>h?1280:600,H=Math.round(W*9/16)+35,s=Math.min(w/W,h/H),t=(h-H*s)/2;
+    f.style.cssText='position:absolute;width:'+W+'px;height:'+H+'px;transform-origin:0 0;transform:scale('+s+');left:'+(w-W*s)/2+'px;top:'+t+'px';
+    btn.style.cssText='position:absolute;left:50%;transform:translateX(-50%);top:'+(t+H*s+16)+'px;height:44px;padding:0 22px;border:0;border-radius:22px;background:rgba(255,255,255,.18);color:#fff;font-size:16px;white-space:nowrap;display:'+(w<h&&t>70&&!isFs()?'block':'none')};
+  btn.onclick=function(){var d=document.documentElement,r=d.requestFullscreen||d.webkitRequestFullscreen;if(r)r.call(d)};
+  document.body.appendChild(btn);
+  document.body.style.overflow='hidden';addEventListener('resize',fit);document.addEventListener('fullscreenchange',function(){fit();setTimeout(fit,400)});fit();setTimeout(fit,300);setTimeout(fit,1500);
+  f.src='https://open.douyin.com/player/video?vid='+dy+'&autoplay=1&mode=pc';
 }else f.src='https://www.youtube.com/embed/'+v+'?autoplay=1&playsinline=1&rel=0&modestbranding=1';
 document.body.appendChild(f);
 </script>
