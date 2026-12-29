@@ -14,15 +14,32 @@ f.allow='autoplay; encrypted-media; fullscreen; picture-in-picture';
 f.allowFullscreen=true;
 f.referrerPolicy='strict-origin-when-cross-origin';
 if(dy){
-  // 抖音官方外链播放器，用它自带的 pc 横版布局：按大屏宽度渲染再等比缩小，全屏时左下角的名称就只剩很小一行
+  // 抖音官方外链播放器，用它自带的 pc 横版布局（1280×755）
   var btn=document.createElement('button');btn.textContent='⛶ 横屏全屏';
+  btn.style.cssText='position:absolute;z-index:2;left:50%;transform:translateX(-50%);height:44px;padding:0 22px;border:0;border-radius:22px;background:rgba(255,255,255,.18);color:#fff;font-size:16px;white-space:nowrap';
   var isFs=function(){return !!(document.fullscreenElement||document.webkitFullscreenElement)};
-  var fit=function(){var e=document.documentElement,w=e.clientWidth,h=e.clientHeight,W=w>h?1280:600,H=Math.round(W*9/16)+35,s=Math.min(w/W,h/H),t=(h-H*s)/2;
-    f.style.cssText='position:absolute;width:'+W+'px;height:'+H+'px;transform-origin:0 0;transform:scale('+s+');left:'+(w-W*s)/2+'px;top:'+t+'px';
-    btn.style.cssText='position:absolute;left:50%;transform:translateX(-50%);top:'+(t+H*s+16)+'px;height:44px;padding:0 22px;border:0;border-radius:22px;background:rgba(255,255,255,.18);color:#fff;font-size:16px;white-space:nowrap;display:'+(w<h&&t>70&&!isFs()?'block':'none')};
+  // 抖音播放器跨域，左下角 @作者+标题、右侧点赞按钮栏、右上角抖音角标、底部控制条都是官方固定 UI，参数关不掉、DOM 也改不了。
+  // 所以不盖任何东西：横屏/全屏时把 1280×755 的播放器放大到铺满屏幕，只露出中间的"干净画面"，上面这些 UI 全部被裁到屏幕外。
+  // 干净区按 1280×755 播放器里实测的 UI 边界留 2~4px 余量：x 0~1218（右侧按钮栏从 1222 起），y 64~618（角标到 62，作者/标题从 620 起，控制条从 711.5 起）。
+  var fit=function(){
+    var e=document.documentElement,w=e.clientWidth,h=e.clientHeight,full=w>h||isFs(),W,H,s,l,t;
+    if(full){
+      W=1280;H=755;
+      s=Math.max(w/1218,h/554);          // 放大到干净区刚好铺满屏幕（等比、不变形）
+      l=(w-1218*s)/2;                    // 干净区水平居中
+      t=(h-554*s)/2-64*s;                // 干净区垂直居中（干净区上边在播放器 y=64）
+      btn.style.display='none';
+    }else{
+      W=600;H=373;                       // 竖屏小窗：保持整页可见（含抖音自己的标题栏），下面给一个横屏全屏按钮
+      s=Math.min(w/W,h/H);
+      l=(w-W*s)/2;t=(h-H*s)/2;
+      btn.style.top=(t+H*s+16)+'px';btn.style.display=(t>70?'block':'none');
+    }
+    f.style.cssText='position:absolute;z-index:0;width:'+W+'px;height:'+H+'px;transform-origin:0 0;transform:scale('+s+');left:'+l+'px;top:'+t+'px';
+  };
   btn.onclick=function(){var d=document.documentElement,r=d.requestFullscreen||d.webkitRequestFullscreen;if(r)r.call(d)};
   document.body.appendChild(btn);
-  document.body.style.overflow='hidden';addEventListener('resize',fit);document.addEventListener('fullscreenchange',function(){fit();setTimeout(fit,400)});fit();setTimeout(fit,300);setTimeout(fit,1500);
+  document.body.style.overflow='hidden';addEventListener('resize',fit);addEventListener('orientationchange',function(){setTimeout(fit,300)});document.addEventListener('fullscreenchange',function(){fit();setTimeout(fit,400)});fit();setTimeout(fit,300);setTimeout(fit,1500);
   f.src='https://open.douyin.com/player/video?vid='+dy+'&autoplay=1&mode=pc';
 }else f.src='https://www.youtube.com/embed/'+v+'?autoplay=1&playsinline=1&rel=0&modestbranding=1';
 document.body.appendChild(f);
